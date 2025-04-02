@@ -1,0 +1,10 @@
+{
+  "new-note-template": "Templates/Schrodinger Ticket.md",
+  "new-note-folder": "Dfuzr/Tickets",
+  "move-tags": true,
+  "move-dates": true,
+  "full-list-lane-width": false,
+  "metadata-keys": [],
+  "move-task-metadata": true,
+  "inline-metadata-position": "body"
+}
