@@ -126,21 +126,23 @@ export class BasicMarkdownRenderer extends Component {
       this.observer.observe(containerEl, { box: 'border-box' });
     });
 
-    containerEl.addEventListener(
-      'click',
-      (evt) => {
-        const { targetNode } = evt;
-        if (
-          targetNode.instanceOf(HTMLElement) &&
-          targetNode.hasClass('task-list-item-checkbox') &&
-          !targetNode.closest('.markdown-embed')
-        ) {
-          evt.preventDefault();
-          evt.stopPropagation();
-        }
-      },
-      { capture: true }
-    );
+    // @NOTE: (JM) Why is this fool preventing default.. this obstructs dataview..
+
+    // containerEl.addEventListener(
+    //   'click',
+    //   (evt) => {
+    //     const { targetNode } = evt;
+    //     if (
+    //       targetNode.instanceOf(HTMLElement) &&
+    //       targetNode.hasClass('task-list-item-checkbox') &&
+    //       !targetNode.closest('.markdown-embed')
+    //     ) {
+    //       evt.preventDefault();
+    //       evt.stopPropagation();
+    //     }
+    //   },
+    //   { capture: true }
+    // );
 
     containerEl.addEventListener(
       'contextmenu',
