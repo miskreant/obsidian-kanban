@@ -238,7 +238,7 @@ export const MetadataTable = memo(function MetadataTable({
 
           const isSearchMatch = (data.label || k).toLocaleLowerCase().contains(searchQuery);
           return (
-            <tr key={k} className={c('meta-row')}>
+            <tr key={k} className={classcat([c('meta-row'), pageDataToString(data, stateManager)])}>
               {!data.shouldHideLabel && (
                 <td
                   className={classcat([
