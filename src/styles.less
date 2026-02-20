@@ -1,6 +1,9 @@
 @import 'choices.js/public/assets/styles/choices.css';
 @import './components/Editor/flatpickr/flatpickr.min.css';
 
+.theme-dark {
+  --kanban-lane-background: rgba(255, 255, 255, 0.02);
+}
 .workspace-leaf-content[data-type='kanban'] {
   .view-content {
     padding: 0;
@@ -1784,10 +1787,17 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
 }
 
 /* Swimlane Styles */
+
+/* Allow scrolling when using swimlanes */
+.kanban-plugin:has(.kanban-plugin__board-swimlanes) {
+  height: auto;
+  overflow-y: auto;
+}
+
 .kanban-plugin__board-with-swimlanes {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  min-height: 100%;
 }
 
 .kanban-plugin__board-header {
@@ -1821,7 +1831,7 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
 .kanban-plugin__swimlane-wrapper {
   display: flex;
   border-bottom: 1px solid var(--background-modifier-border);
-  min-height: 60px;
+  min-width: 100%;
 }
 
 .kanban-plugin__swimlane-label {
@@ -1857,16 +1867,215 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
   flex: 1;
   display: flex;
   overflow-x: auto;
+
+  /* Allow lanes within swimlanes to grow naturally */
+  .kanban-plugin__lane-wrapper {
+    max-height: none;
+  }
+
+  .kanban-plugin__lane-items-wrapper {
+    height: auto;
+  }
 }
 
 /* Board with swimlanes - force vertical stacking */
 .kanban-plugin__board.kanban-plugin__board-swimlanes {
   flex-direction: column !important;
   display: flex;
-  
+  height: auto !important;
+  overflow-y: visible !important;
+
   & > div {
     flex-direction: column !important;
     display: flex;
     width: 100%;
+    height: auto !important;
+  }
+}
+
+/* Custom User Styles */
+
+div[class*='kanban-plugin'] li.task-list-item {
+  padding-left: var(--list-indent);
+  margin-inline-start: 0 !important;
+}
+
+div[class*='kanban-plugin'] li.task-list-item,
+div[class*='kanban-plugin'] li.task-list-item * {
+  transition: all 0.5s;
+}
+
+/* Show the first unchecked item in the list
+ * @SEE: https://stackoverflow.com/questions/2717480/css-selector-for-first-element-with-class
+ */
+div[class*='kanban-plugin'] li.task-list-item.is-checked,
+div[class*='kanban-plugin'] li.task-list-item:not(.is-checked) ~ li {
+  display: none;
+}
+
+div[class*='kanban-plugin'] li:has(input:checked) {
+  opacity: 0.5;
+}
+
+div.kanban-plugin__item {
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.05);
+}
+
+/* OLD SELECTORS, DISPLAY THE LIST WHEN HOVERING THE LIST ITSELF (NOT THE WHOLE CARD) */
+/* div[class*="kanban-plugin__item"] ul:hover li:has(input:checked),
+div[class*="kanban-plugin__item"] ul:hover li.task-list-item.is-checked,
+div[class*="kanban-plugin__item"] ul:hover li.task-list-item:not(.is-checked)~li { */
+div[class*='kanban-plugin__item']:hover ul li:has(input:checked),
+div[class*='kanban-plugin__item']:hover ul li.task-list-item.is-checked,
+div[class*='kanban-plugin__item']:hover ul li.task-list-item:not(.is-checked) ~ li {
+  /* Un-hide the list items when hovering over the card */
+  display: list-item !important;
+}
+
+/* Don't show the #todo tag */
+div[class*='kanban-plugin'] li.task-list-item span a.tag {
+  display: none;
+}
+
+.kanban-plugin__drag-container
+  > .kanban-plugin__item-wrapper
+  .kanban-plugin__item
+  .kanban-plugin__item-title {
+  max-height: 67px !important;
+}
+
+table.kanban-plugin__meta-table tbody {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+/* Meta Label (the "v" before version) */
+td[data-key='release'].kanban-plugin__meta-key {
+  padding-inline-end: 0 !important;
+}
+
+table.kanban-plugin__meta-table tbody tr:not(.schrodinger) {
+  margin-right: 1ch;
+}
+
+table.kanban-plugin__meta-table tbody tr.schrodinger {
+  margin-left: auto;
+}
+
+td[data-value='schrodinger'],
+table.kanban-plugin__meta-table tbody tr:first-of-type td {
+  height: 100%;
+  display: block;
+  padding: 0;
+
+  span {
+    height: 100%;
+    min-height: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--background-modifier-hover);
+    border-radius: 5px;
+    font-weight: 500;
+    padding: 0 1ch;
+    font-weight: bold;
+    color: #fff;
+  }
+}
+
+td[data-value='schrodinger'] {
+  grid-column: 3;
+
+  span {
+    height: 100%;
+    width: 12ch;
+    background: #731f59 !important;
+    text-transform: capitalize;
+    font-weight: 500 !important;
+  }
+}
+
+/* Lane backgrounds */
+body.kanban-full .kanban-plugin__lane {
+  border: none !important;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.02), #0d111700) 10% !important;
+}
+
+/* Only apply min-height to lanes outside of swimlanes */
+.kanban-plugin__board:not(.kanban-plugin__board-swimlanes) .kanban-plugin__lane-wrapper {
+  min-height: 100%;
+}
+
+.kanban-plugin__lane-items.kanban-plugin__vertical.kanban-plugin__scroll-container {
+  flex-grow: 1;
+}
+
+.kanban-plugin__lane-wrapper:nth-child(5) .kanban-plugin__lane-items {
+  opacity: 0.7;
+  transition: all 0.2s;
+}
+
+.kanban-plugin__lane-wrapper:nth-child(5):not(:hover) .kanban-plugin__lane-items * {
+  color: var(--text-faint);
+}
+
+.kanban-plugin__lane-wrapper:nth-child(5):hover .kanban-plugin__lane-items {
+  opacity: 1;
+}
+
+.kanban-plugin__lane-wrapper:nth-child(5)
+  .kanban-plugin__lane-items
+  table.kanban-plugin__meta-table
+  tbody
+  tr:first-of-type
+  td
+  span,
+.kanban-plugin__lane-wrapper:nth-child(5)
+  .kanban-plugin__lane-items
+  table.kanban-plugin__meta-table
+  tbody
+  tr
+  td[data-value='schrodinger']
+  span {
+  background-color: var(--background-modifier-hover) !important;
+}
+
+a[aria-label='Archive card'] {
+  display: none !important;
+}
+
+body.kanban-full .kanban-plugin__item-button-plus {
+  height: 1em;
+}
+
+body.kanban-full .kanban-plugin__item-title-wrapper {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.8);
+}
+
+body.kanban-full .kanban-plugin__item-metadata-wrapper {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+body.kanban-full .kanban-plugin__lane-items > div {
+  margin-bottom: 1em;
+}
+
+/* Card Title */
+div.kanban-plugin__item-title
+  > div.kanban-plugin__markdown-preview-wrapper.kanban-plugin__item-markdown
+  p:first-of-type
+  > a {
+  color: #ddd;
+  border-bottom: 1px solid transparent;
+  transition: all 0.2s;
+  font-weight: bold;
+
+  &:before {
+    display: none;
+  }
+
+  &:hover {
+    border-bottom: 1px solid;
   }
 }
