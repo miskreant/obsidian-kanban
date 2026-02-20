@@ -1,5 +1,5 @@
 import update from 'immutability-helper';
-import { Content, List, Parent, Root } from 'mdast';
+import { Content, Heading, List, Parent, Root } from 'mdast';
 import { ListItem } from 'mdast-util-from-markdown/lib';
 import { toString } from 'mdast-util-to-string';
 import { stringifyYaml } from 'obsidian';
@@ -14,6 +14,8 @@ import {
   ItemTemplate,
   Lane,
   LaneTemplate,
+  Swimlane,
+  SwimlaneTemplate,
 } from 'src/components/types';
 import { laneTitleWithMaxItems } from 'src/helpers';
 import { defaultSort } from 'src/helpers/util';
@@ -244,84 +246,133 @@ export function astToUnhydratedBoard(
   root: Root,
   md: string
 ): Board {
-  const lanes: Lane[] = [];
+  const swimlanes: Swimlane[] = [];
   const archive: Item[] = [];
+  let currentSwimlane: Swimlane | null = null;
+  let swimlaneIndex = 0;
+  const swimlaneCollapseState = settings['swimlane-collapse'] || [];
+
   root.children.forEach((child, index) => {
     if (child.type === 'heading') {
-      const isArchive = isArchiveLane(child, root.children, index);
+      const heading = child as Heading;
       const headingBoundary = getNodeContentBoundary(child as Parent);
       const title = getStringFromBoundary(md, headingBoundary);
 
-      let shouldMarkItemsComplete = false;
-
-      const list = getNextOfType(root.children, index, 'list', (child) => {
-        if (child.type === 'heading') return false;
-
-        if (child.type === 'paragraph') {
-          const childStr = toString(child);
-
-          if (childStr.startsWith('%% kanban:settings')) {
-            return false;
-          }
-
-          if (childStr === t('Complete')) {
-            shouldMarkItemsComplete = true;
-            return true;
-          }
+      // Check for h1 (swimlane)
+      if (heading.depth === 1) {
+        // Save previous swimlane
+        if (currentSwimlane) {
+          swimlanes.push(currentSwimlane);
+          swimlaneIndex++;
         }
 
-        return true;
-      });
-
-      if (isArchive && list) {
-        archive.push(
-          ...(list as List).children.map((listItem) => {
-            return {
-              ...ItemTemplate,
-              id: generateInstanceId(),
-              data: listItemToItemData(stateManager, md, listItem),
-            };
-          })
-        );
-
+        // Create new swimlane
+        const collapsed = swimlaneCollapseState[swimlaneIndex] || false;
+        currentSwimlane = {
+          ...SwimlaneTemplate,
+          id: generateInstanceId(),
+          children: [],
+          data: {
+            title: replaceBrs(title),
+            collapsed,
+          },
+        };
         return;
       }
 
-      if (!list) {
-        lanes.push({
-          ...LaneTemplate,
-          children: [],
-          id: generateInstanceId(),
-          data: {
-            ...parseLaneTitle(title),
-            shouldMarkItemsComplete,
-          },
+      // Check for h2 (lane)
+      if (heading.depth === 2) {
+        const isArchive = isArchiveLane(child, root.children, index);
+
+        let shouldMarkItemsComplete = false;
+
+        const list = getNextOfType(root.children, index, 'list', (child) => {
+          if (child.type === 'heading') return false;
+
+          if (child.type === 'paragraph') {
+            const childStr = toString(child);
+
+            if (childStr.startsWith('%% kanban:settings')) {
+              return false;
+            }
+
+            if (childStr === t('Complete')) {
+              shouldMarkItemsComplete = true;
+              return true;
+            }
+          }
+
+          return true;
         });
-      } else {
-        lanes.push({
-          ...LaneTemplate,
-          children: (list as List).children.map((listItem) => {
-            const data = listItemToItemData(stateManager, md, listItem);
-            return {
-              ...ItemTemplate,
+
+        if (isArchive && list) {
+          archive.push(
+            ...(list as List).children.map((listItem) => {
+              return {
+                ...ItemTemplate,
+                id: generateInstanceId(),
+                data: listItemToItemData(stateManager, md, listItem),
+              };
+            })
+          );
+          return;
+        }
+
+        // Create implicit default swimlane if needed
+        if (!currentSwimlane) {
+          currentSwimlane = {
+            ...SwimlaneTemplate,
+            id: generateInstanceId(),
+            children: [],
+            data: {
+              title: 'Default',
+              collapsed: false,
+            },
+          };
+        }
+
+        // Create lane
+        const lane: Lane = !list
+          ? {
+              ...LaneTemplate,
+              children: [],
               id: generateInstanceId(),
-              data,
+              data: {
+                ...parseLaneTitle(title),
+                shouldMarkItemsComplete,
+              },
+            }
+          : {
+              ...LaneTemplate,
+              children: (list as List).children.map((listItem) => {
+                const data = listItemToItemData(stateManager, md, listItem);
+                return {
+                  ...ItemTemplate,
+                  id: generateInstanceId(),
+                  data,
+                };
+              }),
+              id: generateInstanceId(),
+              data: {
+                ...parseLaneTitle(title),
+                shouldMarkItemsComplete,
+              },
             };
-          }),
-          id: generateInstanceId(),
-          data: {
-            ...parseLaneTitle(title),
-            shouldMarkItemsComplete,
-          },
-        });
+
+        currentSwimlane.children.push(lane);
       }
     }
   });
 
+  // Don't forget to push the last swimlane
+  if (currentSwimlane) {
+    swimlanes.push(currentSwimlane);
+  }
+
   return {
     ...BoardTemplate,
     id: stateManager.file.path,
-    children: lanes,
+    children: swimlanes,
     data: {
       settings,
       frontmatter,
@@ -383,11 +434,17 @@ export function reparseBoard(stateManager: StateManager, board: Board) {
   try {
     return update(board, {
       children: {
-        $set: board.children.map((lane) => {
-          return update(lane, {
+        $set: board.children.map((swimlane) => {
+          return update(swimlane, {
             children: {
-              $set: lane.children.map((item) => {
-                return updateItemContent(stateManager, item, item.data.titleRaw);
+              $set: swimlane.children.map((lane) => {
+                return update(lane, {
+                  children: {
+                    $set: lane.children.map((item) => {
+                      return updateItemContent(stateManager, item, item.data.titleRaw);
+                    }),
+                  },
+                });
               }),
             },
           });
@@ -426,6 +483,26 @@ function laneToMd(lane: Lane) {
   return lines.join('\n');
 }
 
+function swimlaneToMd(board: Board, swimlane: Swimlane): string {
+  const lines: string[] = [];
+
+  // Skip h1 for single implicit default swimlane
+  const isImplicitDefault =
+    board.children.length === 1 && swimlane.data.title === 'Default';
+
+  if (!isImplicitDefault) {
+    lines.push(`# ${replaceNewLines(swimlane.data.title)}`);
+    lines.push('');
+  }
+
+  // Output all lanes within this swimlane
+  swimlane.children.forEach((lane) => {
+    lines.push(laneToMd(lane));
+  });
+
+  return lines.join('\n');
+}
+
 function archiveToMd(archive: Item[]) {
   if (archive.length) {
     const lines: string[] = [archiveString, '', `## ${t('Archive')}`, ''];
@@ -441,11 +518,11 @@ function archiveToMd(archive: Item[]) {
 }
 
 export function boardToMd(board: Board) {
-  const lanes = board.children.reduce((md, lane) => {
-    return md + laneToMd(lane);
+  const swimlanes = board.children.reduce((md, swimlane) => {
+    return md + swimlaneToMd(board, swimlane);
   }, '');
 
   const frontmatter = ['---', '', stringifyYaml(board.data.frontmatter), '---', '', ''].join('\n');
 
-  return frontmatter + lanes + archiveToMd(board.data.archive) + settingsToCodeblock(board);
+  return frontmatter + swimlanes + archiveToMd(board.data.archive) + settingsToCodeblock(board);
 }

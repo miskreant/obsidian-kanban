@@ -57,7 +57,9 @@ export function useTableData(board: Board, stateManager: StateManager): TableDat
     const fileMetadata: Set<string> = new Set();
     const inlineMetadata: Set<string> = new Set();
     const metadataLabels: Map<string, string> = new Map();
-    const lanes: Lane[] = board?.children || [];
+    const lanes: Lane[] = board?.children.reduce((acc: Lane[], swimlane) => {
+      return acc.concat(swimlane.children);
+    }, []) || [];
     const metadataKeys = stateManager.getSetting('metadata-keys');
     const moveInlineMetadata = stateManager.getSetting('inline-metadata-position') !== 'body';
 

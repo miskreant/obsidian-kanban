@@ -5,9 +5,10 @@ import { JSX, createPortal, memo, useCallback, useMemo } from 'preact/compat';
 import { KanbanView } from './KanbanView';
 import { DraggableItem } from './components/Item/Item';
 import { DraggableLane } from './components/Lane/Lane';
+import { DraggableSwimlane } from './components/Swimlane/Swimlane';
 import { KanbanContext } from './components/context';
 import { c, maybeCompleteForMove } from './components/helpers';
-import { Board, DataTypes, Item, Lane } from './components/types';
+import { Board, DataTypes, Item, Lane, Swimlane } from './components/types';
 import { DndContext } from './dnd/components/DndContext';
 import { DragOverlay } from './dnd/components/DragOverlay';
 import { Entity, Nestable } from './dnd/types';
@@ -147,21 +148,40 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           );
 
           if (entity.type === DataTypes.Lane) {
-            const from = dragPath.last();
-            let to = dropPath.last();
+            // Lane reordering affects ALL swimlanes
+            const fromLaneIdx = dragPath[1];
+            let toLaneIdx = dropPath[1];
 
-            if (from < to) to -= 1;
+            if (fromLaneIdx < toLaneIdx) toLaneIdx -= 1;
+
+            // Reorder lanes in ALL swimlanes
+            const updatedBoard = update<Board>(newBoard, {
+              children: {
+                $apply: (swimlanes: Swimlane[]) =>
+                  swimlanes.map((swimlane: Swimlane) => {
+                    const lane = swimlane.children[fromLaneIdx];
+                    return update(swimlane, {
+                      children: {
+                        $splice: [
+                          [fromLaneIdx, 1],
+                          [toLaneIdx, 0, lane],
+                        ],
+                      },
+                    });
+                  }),
+              },
+            });
 
             const collapsedState = view.getViewState('list-collapse');
             const op = (collapsedState: boolean[]) => {
               const newState = [...collapsedState];
-              newState.splice(to, 0, newState.splice(from, 1)[0]);
+              newState.splice(toLaneIdx, 0, newState.splice(fromLaneIdx, 1)[0]);
               return newState;
             };
 
             view.setViewState('list-collapse', undefined, op);
 
-            return update<Board>(newBoard, {
+            return update<Board>(updatedBoard, {
               data: { settings: { 'list-collapse': { $set: op(collapsedState) } } },
             });
           }
@@ -316,6 +336,23 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
                       isStatic={true}
                       isCollapsed={!!collapseState[laneIndex]}
                       collapseDir={boardView === 'list' ? 'vertical' : 'horizontal'}
+                    />
+                  </div>
+                </KanbanContext.Provider>
+              );
+            }
+
+            if (data?.type === DataTypes.Swimlane) {
+              const swimlaneIndex = entity.getPath()[0];
+
+              return (
+                <KanbanContext.Provider value={context}>
+                  <div className={c('drag-container')} style={styles}>
+                    <DraggableSwimlane
+                      swimlane={data as Swimlane}
+                      swimlaneIndex={swimlaneIndex}
+                      isStatic={true}
+                      isCollapsed={!!(data as Swimlane).data.collapsed}
                     />
                   </div>
                 </KanbanContext.Provider>

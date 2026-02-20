@@ -137,10 +137,12 @@ export function hydrateItem(stateManager: StateManager, item: Item) {
 
 export function hydrateBoard(stateManager: StateManager, board: Board): Board {
   try {
-    board.children.map((lane) => {
-      hydrateLane(stateManager, lane);
-      lane.children.map((item) => {
-        return hydrateItem(stateManager, item);
+    board.children.map((swimlane) => {
+      swimlane.children.map((lane) => {
+        hydrateLane(stateManager, lane);
+        lane.children.map((item) => {
+          return hydrateItem(stateManager, item);
+        });
       });
     });
   } catch (e) {

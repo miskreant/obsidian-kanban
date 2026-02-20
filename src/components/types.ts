@@ -22,6 +22,12 @@ export interface LaneData {
   sorted?: LaneSort | string;
 }
 
+export interface SwimlaneData {
+  title: string;
+  collapsed?: boolean;
+  dom?: HTMLDivElement;
+}
+
 export interface DataKey {
   metadataKey: string;
   label: string;
@@ -104,7 +110,8 @@ export interface BoardData {
 
 export type Item = Nestable<ItemData>;
 export type Lane = Nestable<LaneData, Item>;
-export type Board = Nestable<BoardData, Lane>;
+export type Swimlane = Nestable<SwimlaneData, Lane>;
+export type Board = Nestable<BoardData, Swimlane>;
 export type MetadataSetting = Nestable<DataKey>;
 export type TagColorSetting = Nestable<TagColor>;
 export type TagSortSetting = Nestable<TagSort>;
@@ -113,6 +120,7 @@ export type DateColorSetting = Nestable<DateColor>;
 export const DataTypes = {
   Item: 'item',
   Lane: 'lane',
+  Swimlane: 'swimlane',
   Board: 'board',
   MetadataSetting: 'metadata-setting',
   TagColorSetting: 'tag-color',
@@ -131,8 +139,13 @@ export const LaneTemplate = {
   type: DataTypes.Lane,
 };
 
+export const SwimlaneTemplate = {
+  accepts: [DataTypes.Lane],
+  type: DataTypes.Swimlane,
+};
+
 export const BoardTemplate = {
-  accepts: [] as string[],
+  accepts: [DataTypes.Swimlane],
   type: DataTypes.Board,
 };
 

@@ -6,8 +6,6 @@ import { KanbanView } from 'src/KanbanView';
 import { StateManager } from 'src/StateManager';
 import { useIsAnythingDragging } from 'src/dnd/components/DragOverlay';
 import { ScrollContainer } from 'src/dnd/components/ScrollContainer';
-import { SortPlaceholder } from 'src/dnd/components/SortPlaceholder';
-import { Sortable } from 'src/dnd/components/Sortable';
 import { createHTMLDndHandlers } from 'src/dnd/managers/DragManager';
 import { t } from 'src/lang/helpers';
 
@@ -15,15 +13,14 @@ import { DndScope } from '../dnd/components/Scope';
 import { getBoardModifiers } from '../helpers/boardModifiers';
 import { frontmatterKey } from '../parsers/common';
 import { Icon } from './Icon/Icon';
-import { Lanes } from './Lane/Lane';
 import { LaneForm } from './Lane/LaneForm';
+import { Swimlanes } from './Swimlane/Swimlane';
 import { TableView } from './Table/Table';
 import { KanbanContext, SearchContext } from './context';
 import { baseClassName, c, useSearchValue } from './helpers';
 import { DataTypes } from './types';
 
-const boardScrollTiggers = [DataTypes.Item, DataTypes.Lane];
-const boardAccepts = [DataTypes.Lane];
+const boardScrollTiggers = [DataTypes.Item, DataTypes.Lane, DataTypes.Swimlane];
 
 interface KanbanProps {
   stateManager: StateManager;
@@ -264,29 +261,24 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
             {boardView === 'table' ? (
               <TableView boardData={boardData} stateManager={stateManager} />
             ) : (
-              <ScrollContainer
-                id={view.id}
-                className={classcat([
-                  c('board'),
-                  {
-                    [c('horizontal')]: boardView !== 'list',
-                    [c('vertical')]: boardView === 'list',
-                    'is-adding-lane': isLaneFormVisible,
-                  },
-                ])}
-                triggerTypes={boardScrollTiggers}
-              >
-                <div>
-                  <Sortable axis={axis}>
-                    <Lanes lanes={boardData.children} collapseDir={axis} />
-                    <SortPlaceholder
-                      accepts={boardAccepts}
-                      className={c('lane-placeholder')}
-                      index={boardData.children.length}
-                    />
-                  </Sortable>
-                </div>
-              </ScrollContainer>
+              <div className={c('board-with-swimlanes')}>
+                {/* Swimlanes */}
+                <ScrollContainer
+                  id={view.id}
+                  className={classcat([
+                    c('board'),
+                    c('board-swimlanes'),
+                    {
+                      'is-adding-lane': isLaneFormVisible,
+                    },
+                  ])}
+                  triggerTypes={boardScrollTiggers}
+                >
+                  <div>
+                    <Swimlanes swimlanes={boardData.children} />
+                  </div>
+                </ScrollContainer>
+              </div>
             )}
           </div>
         </SearchContext.Provider>

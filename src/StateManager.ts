@@ -385,17 +385,25 @@ export class StateManager {
       return this.parser.updateItemContent(item, titleRaw);
     };
 
-    const lanes = board.children.map((lane) => {
-      return update(lane, {
-        children: {
-          $set: lane.children.filter((item) => {
-            const isComplete = item.data.checked && item.data.checkChar === getTaskStatusDone();
-            if (lane.data.shouldMarkItemsComplete || isComplete) {
-              archived.push(item);
-            }
+    const swimlanes = board.children.map((swimlane) => {
+      const lanes = swimlane.children.map((lane) => {
+        return update(lane, {
+          children: {
+            $set: lane.children.filter((item) => {
+              const isComplete = item.data.checked && item.data.checkChar === getTaskStatusDone();
+              if (lane.data.shouldMarkItemsComplete || isComplete) {
+                archived.push(item);
+              }
 
-            return !isComplete && !lane.data.shouldMarkItemsComplete;
-          }),
+              return !isComplete && !lane.data.shouldMarkItemsComplete;
+            }),
+          },
+        });
+      });
+
+      return update(swimlane, {
+        children: {
+          $set: lanes,
         },
       });
     });
@@ -404,7 +412,7 @@ export class StateManager {
       this.setState(
         update(board, {
           children: {
-            $set: lanes,
+            $set: swimlanes,
           },
           data: {
             archive: {

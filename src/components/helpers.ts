@@ -368,15 +368,17 @@ export function useSearchValue(
     const items = new Set<Item>();
 
     if (query) {
-      board.children.forEach((lane) => {
-        let laneMatched = false;
-        lane.children.forEach((item) => {
-          if (item.data.titleSearch.includes(query)) {
-            laneMatched = true;
-            items.add(item);
-          }
+      board.children.forEach((swimlane) => {
+        swimlane.children.forEach((lane) => {
+          let laneMatched = false;
+          lane.children.forEach((item) => {
+            if (item.data.titleSearch.includes(query)) {
+              laneMatched = true;
+              items.add(item);
+            }
+          });
+          if (laneMatched) lanes.add(lane);
         });
-        if (laneMatched) lanes.add(lane);
       });
     }
 

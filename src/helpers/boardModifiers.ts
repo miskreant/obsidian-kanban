@@ -15,7 +15,7 @@ import {
 } from 'src/dnd/util/data';
 
 import { generateInstanceId } from '../components/helpers';
-import { Board, DataTypes, Item, Lane } from '../components/types';
+import { Board, DataTypes, Item, Lane, Swimlane } from '../components/types';
 
 export interface BoardModifiers {
   appendItems: (path: Path, items: Item[]) => void;
@@ -34,6 +34,9 @@ export interface BoardModifiers {
   updateItem: (path: Path, item: Item) => void;
   archiveItem: (path: Path) => void;
   duplicateEntity: (path: Path) => void;
+  addSwimlane: (swimlane: Swimlane) => void;
+  deleteSwimlane: (swimlaneIndex: number) => void;
+  toggleSwimlaneCollapse: (swimlaneIndex: number) => void;
 }
 
 export function getBoardModifiers(view: KanbanView, stateManager: StateManager): BoardModifiers {
@@ -80,14 +83,17 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
     },
 
     moveItemToTop: (path: Path) => {
-      stateManager.setState((boardData) => moveEntity(boardData, path, [path[0], 0]));
+      stateManager.setState((boardData) =>
+        moveEntity(boardData, path, [path[0], path[1], 0])
+      );
     },
 
     moveItemToBottom: (path: Path) => {
       stateManager.setState((boardData) => {
-        const laneIndex = path[0];
-        const lane = boardData.children[laneIndex];
-        return moveEntity(boardData, path, [laneIndex, lane.children.length]);
+        const swimlaneIndex = path[0];
+        const laneIndex = path[1];
+        const lane = boardData.children[swimlaneIndex].children[laneIndex];
+        return moveEntity(boardData, path, [swimlaneIndex, laneIndex, lane.children.length]);
       });
     },
 
@@ -101,7 +107,16 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
         };
 
         view.setViewState('list-collapse', undefined, op);
-        return update<Board>(appendEntities(boardData, [], [lane]), {
+
+        // Add lane to ALL swimlanes
+        const updatedSwimlanes = boardData.children.map((swimlane) =>
+          update(swimlane, {
+            children: { $push: [lane] },
+          })
+        );
+
+        return update<Board>(boardData, {
+          children: { $set: updatedSwimlanes },
           data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
         });
       });
@@ -274,6 +289,66 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
         }
 
         return insertEntity(boardData, path, [entityWithNewID]);
+      });
+    },
+
+    addSwimlane: (swimlane: Swimlane) => {
+      stateManager.setState((boardData) => {
+        const collapseState = view.getViewState('swimlane-collapse') || [];
+        const op = (collapseState: boolean[] | undefined) => {
+          const newState = [...(collapseState || [])];
+          newState.push(false);
+          return newState;
+        };
+
+        view.setViewState('swimlane-collapse', undefined, op);
+
+        return update<Board>(boardData, {
+          children: { $push: [swimlane] },
+          data: { settings: { 'swimlane-collapse': { $set: op(collapseState) } } },
+        });
+      });
+    },
+
+    deleteSwimlane: (swimlaneIndex: number) => {
+      stateManager.setState((boardData) => {
+        const collapseState = view.getViewState('swimlane-collapse') || [];
+        const op = (collapseState: boolean[] | undefined) => {
+          const newState = [...(collapseState || [])];
+          newState.splice(swimlaneIndex, 1);
+          return newState;
+        };
+
+        view.setViewState('swimlane-collapse', undefined, op);
+
+        return update<Board>(boardData, {
+          children: { $splice: [[swimlaneIndex, 1]] },
+          data: { settings: { 'swimlane-collapse': { $set: op(collapseState) } } },
+        });
+      });
+    },
+
+    toggleSwimlaneCollapse: (swimlaneIndex: number) => {
+      stateManager.setState((boardData) => {
+        const collapseState = view.getViewState('swimlane-collapse') || [];
+        const op = (collapseState: boolean[] | undefined) => {
+          const newState = [...(collapseState || [])];
+          newState[swimlaneIndex] = !newState[swimlaneIndex];
+          return newState;
+        };
+
+        view.setViewState('swimlane-collapse', undefined, op);
+
+        return update<Board>(boardData, {
+          children: {
+            [swimlaneIndex]: {
+              data: {
+                collapsed: { $apply: (val) => !val },
+              },
+            },
+          },
+          data: { settings: { 'swimlane-collapse': { $set: op(collapseState) } } },
+        });
       });
     },
   };
